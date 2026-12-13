@@ -1,7 +1,8 @@
 // Window vent: the standalone application with its own web page on the home network (LAN).
 //
 // Every second: readings in (the sensors, or the simulation), the control logic (Control.cpp), the damper and the
-// fans out, a record for the graphs (History.cpp), and the live state to every open page over a WebSocket (Web.cpp).
+// fans out, a record for the graphs (History.cpp) and for the years (Archive.cpp, in flash), and the live state to
+// every open page over a WebSocket (Web.cpp).
 // Wi-Fi: Net.cpp (setup network on first start). Settings: Settings.cpp (saved in NVS).
 //
 // Console: the same commands on the serial port (115200 baud, USB-UART connector) and over the Wi-Fi (POST
@@ -24,6 +25,7 @@
 #include "Hw.h"
 #include "Sim.h"
 #include "History.h"
+#include "Archive.h"
 #include "Net.h"
 #include "Web.h"
 #include "Log.h"
@@ -303,6 +305,7 @@ static const char* HELP =
     "info                        firmware, reset reason, uptime, memory, Wi-Fi, mode\n"
     "status                      readings, control outputs, damper, fans, which parts answer\n"
     "log [n]                     the last n log lines (default 20)\n"
+    "archive [n]                 the long record in flash: its span, and the last n records (default 3)\n"
     "mode auto|manual|off|boost  as on the dashboard\n"
     "sim on|off                  the simulation\n"
     "test on|off                 test mode: the control stops driving the fans and the damper (off by\n"
@@ -470,6 +473,14 @@ static void shell(int argc, char* argv[], Print& out)
         for (uint32_t i = from; i < end; i++)
             if (LogLine(i, line))
                 out.printf("%s\n", line);
+    }
+
+    else if (!strcmp(c, "archive"))
+    {
+        long n = 3;
+        if (argc > 1 && !argInt(argc, argv, 1, &n, out))
+            return;
+        ArchivePrint(out, constrain(n, 0L, 100L));
     }
 
     else if (!strcmp(c, "mode") && argc == 2)
@@ -868,6 +879,7 @@ void setup()
     ControlBegin();
     SimBegin();
     HistBegin();
+    ArchiveBegin();
     NetBegin();                     // first: it starts the network stack the server's socket needs
     WebBegin(command, webShell);
     Log("Started %s (last reset: %s)%s; simulation on until the SCD40 answers", FW_VERSION,
@@ -966,12 +978,16 @@ void loop()
             HwStatus hw;
             HwStatusGet(&hw);
             HistAdd(s_in, s_out.fanPct, hw.enc ? max(0.0f, hw.angle) : 0, dtModel);
+            ArchiveAdd(s_in, s_out.fanPct, hw.enc ? hw.angle > g_set.openDeg / 2.0f : s_out.open);
         }
         if (HwDamperCalSave())      // the boundary test changed encZero or motorDir
         {
             Log("Damper: encZero %u, motorDir %d %s", g_set.encZero, g_set.motorDir,
                 SettingsSave() ? "saved" : "NOT saved");
         }
+        HwStatus hw;
+        HwStatusGet(&hw);
+        ArchivePoll(NetUtc(), !hw.moving && !hw.calibrating);
         broadcast();
     }
     WebUnlock();

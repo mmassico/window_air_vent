@@ -7,6 +7,7 @@
 #include "App.h"
 #include "Settings.h"
 #include "History.h"
+#include "Archive.h"
 #include "Net.h"
 #include "Log.h"
 #include "WebPage.h"
@@ -15,6 +16,7 @@
 #define MAX_BODY      4096
 #define MAX_SOCKETS   12            // pages hold several; 13 at most (LWIP_MAX_SOCKETS 16, less 3)
 #define LOG_PER_GET   200           // log lines per GET /api/log at most
+#define ARCH_PER_GET  10000         // records per GET /api/archive at most: the server does nothing else meanwhile
 #define SHELL_WAIT_MS 15000         // a console command's answer, at most
 
 static httpd_handle_t    s_server;
@@ -321,6 +323,51 @@ static esp_err_t onHistory(httpd_req_t* req)
     }
     free(buf);
     return httpd_resp_send_chunk(req, nullptr, 0);
+}
+
+// GET /api/archive?res=5m|1h&from=T&to=T: the long record. It is read sector by sector, without holding up the loop.
+static esp_err_t onArchive(httpd_req_t* req)
+{
+    char     q[80], v[16];
+    ArchRing ring = ARCH_FINE;
+    uint32_t from = 0, to = UINT32_MAX - 1;
+    if (httpd_req_get_url_query_str(req, q, sizeof(q)) == ESP_OK)
+    {
+        if (httpd_query_key_value(q, "res", v, sizeof(v)) == ESP_OK)
+        {
+            if (!strcmp(v, "1h"))
+                ring = ARCH_HOUR;
+            else if (strcmp(v, "5m"))
+                return sendError(req, "400 Bad Request", "res: 5m or 1h");
+        }
+        if (httpd_query_key_value(q, "from", v, sizeof(v)) == ESP_OK)
+            from = strtoul(v, nullptr, 10);
+        if (httpd_query_key_value(q, "to", v, sizeof(v)) == ESP_OK)
+            to = strtoul(v, nullptr, 10);
+    }
+    ArchRec* buf = (ArchRec*)malloc(ARCH_PER_SECTOR * sizeof(ArchRec));
+    if (!buf)
+        return sendError(req, "500 Internal Server Error", "no memory");
+
+    uint32_t oldest, newest;
+    ArchiveSpan(ring, &oldest, &newest);
+    ArchHeader h = { 1, sizeof(ArchRec), ring == ARCH_HOUR ? (uint32_t)ARCH_HOUR_S : (uint32_t)ARCH_FINE_S, NetUtc(),
+                     oldest, newest, ARCH_PER_GET };
+    cors(req);
+    httpd_resp_set_type(req, "application/octet-stream");
+    esp_err_t err = httpd_resp_send_chunk(req, (const char*)&h, sizeof(h));
+    uint32_t  s, end;
+    int       left = ARCH_PER_GET;
+    ArchiveSectors(ring, &s, &end);
+    for (; s < end && left && err == ESP_OK; s++)
+    {
+        int n = min(ArchiveRead(ring, s, from, to, buf), left);
+        if (n)
+            err = httpd_resp_send_chunk(req, (const char*)buf, n * sizeof(ArchRec));
+        left -= n;
+    }
+    free(buf);
+    return err == ESP_OK ? httpd_resp_send_chunk(req, nullptr, 0) : err;
 }
 
 // The page's look (its colours), saved here so every browser can load the same: kept as the JSON it arrives in.
@@ -742,6 +789,7 @@ void WebBegin(WebCommandFn onCommand, WebShellFn onShell)
         { "/api/settings", HTTP_POST, onPostSettings, nullptr, false, false, nullptr },
         { "/api/cmd",      HTTP_POST, onCmd,          nullptr, false, false, nullptr },
         { "/api/history",  HTTP_GET,  onHistory,      nullptr, false, false, nullptr },
+        { "/api/archive",  HTTP_GET,  onArchive,      nullptr, false, false, nullptr },
         { "/api/scan",     HTTP_GET,  onScan,         nullptr, false, false, nullptr },
         { "/api/ui",       HTTP_GET,  onGetUi,        nullptr, false, false, nullptr },
         { "/api/ui",       HTTP_POST, onPostUi,       nullptr, false, false, nullptr },

@@ -3,6 +3,8 @@
 //   GET  /setup            the Wi-Fi setup page
 //   GET  /api/settings     settings, JSON          POST /api/settings  change some (any subset), saved at once
 //   GET  /api/history      the graphs' history, binary (History.h)
+//   GET  /api/archive?res=5m|1h&from=T&to=T   the long record, binary (Archive.h): an ArchHeader, then the ArchRec
+//                          from T to T (UTC, both included; all by default), up to the header's limit per call
 //   GET  /api/scan         Wi-Fi networks          POST /api/wifi      {"ssid","pass"}: save and join
 //   GET  /api/ui           the page's shared look (colours), JSON, as saved by POST /api/ui (up to 1 kB)
 //   POST /api/cmd          a command, as on the WebSocket

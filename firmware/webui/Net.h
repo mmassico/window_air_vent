@@ -18,6 +18,7 @@ void   NetDrops(uint32_t* count, int* reason, uint32_t* agoS);  // drops since b
                                         //   (0: none yet) and how many seconds ago
 int    NetMinuteOfDay();                // local time, -1 until NTP answered
 bool   NetTimeText(char* out, size_t n);
+uint32_t NetUtc();                      // UTC (Unix time), 0 until it's known; it lasts through a restart, not a power cut
 void   NetSetCredentials(const char* ssid, const char* pass);   // saves, then joins
 void   NetForget();                     // erases them: setup network at the next boot
 String NetScanJson();                   // {"busy":true} while scanning, else {"nets":[{"ssid","rssi","lock"}]}

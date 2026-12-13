@@ -162,6 +162,12 @@ bool NetTimeText(char* out, size_t n)
     return true;
 }
 
+uint32_t NetUtc()
+{
+    time_t t = time(nullptr);
+    return t > 1767225600 ? (uint32_t)t : 0;        // 2026-01-01: before that, the clock was never set
+}
+
 void NetSetCredentials(const char* ssid, const char* pass)
 {
     Preferences p;
