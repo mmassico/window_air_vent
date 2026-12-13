@@ -26,6 +26,7 @@
   <a href="#dash" data-tab="dash">Dashboard</a>
   <a href="#settings" data-tab="settings">Settings</a>
   <a href="#system" data-tab="system">System</a>
+  <a href="#history" data-tab="history" class="icontab" title="History" aria-label="History"><svg class="tabicon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4v16h16M7.5 15.5l4-5 3.5 3 5-7"/></svg></a>
   <a href="#dev" data-tab="dev" class="icontab" title="Developer" aria-label="Developer"><svg class="tabicon" viewBox="0 0 24 24" aria-hidden="true"><path d="M14.7 6.3a4 4 0 0 0-5.4 5.2L3.6 17.2a1.6 1.6 0 0 0 0 2.3l.9.9a1.6 1.6 0 0 0 2.3 0l5.7-5.7a4 4 0 0 0 5.2-5.4l-2.6 2.6-2.4-.6-.6-2.4z"/></svg></a>
 </nav>
 
@@ -235,6 +236,37 @@
   </div>
 </section>
 
+<!-- ================================ History ================================ -->
+<section id="tab-history" class="tab" hidden>
+  <div class="card histbar">
+    <div class="histrow">
+      <div class="seg small" id="histSeg">
+        <button data-s="86400">Day</button><button data-s="604800">Week</button><button data-s="2592000">Month</button><button data-s="31536000">Year</button><button data-s="0">All</button>
+      </div>
+      <div class="histnav">
+        <button class="ghost" id="histPrev" aria-label="Earlier" title="Earlier"><svg class="tabicon" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
+        <button class="ghost" id="histNext" aria-label="Later" title="Later"><svg class="tabicon" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button>
+        <div><div id="histLabel"></div><div id="histStep" class="muted"></div></div>
+      </div>
+      <button class="ghost" id="histReset" hidden>Reset zoom</button>
+      <button class="ghost" id="csvBtn" aria-expanded="false" hidden>Save as CSV</button>
+    </div>
+    <div class="histrow csv" id="csvRow" hidden>
+      <div class="seg small" id="csvSeg"><button class="on" data-ring="fine">Every 5 minutes</button><button data-ring="hour">Every hour</button></div>
+      <label class="switch" title="21,5 instead of 21.5, with semicolons between the columns: for a spreadsheet set to French"><input type="checkbox" id="csvComma"><span></span> Decimal comma</label>
+      <button class="ghost" id="csvView">Save the range shown</button>
+      <button class="ghost" id="csvAll">Save everything</button>
+      <div class="muted" id="csvMsg"></div>
+    </div>
+  </div>
+  <p class="muted" id="histNote" hidden></p>
+  <div class="card" id="histCard" hidden>
+    <p class="muted hint-mouse">The area goes from the minimum to the maximum, and the line is the average. Drag across a graph to zoom in, double-click to go back.</p>
+    <p class="muted hint-touch">The area goes from the minimum to the maximum, and the line is the average. Pinch to zoom, swipe sideways to move.</p>
+    <div id="histCharts"></div>
+  </div>
+</section>
+
 <!-- ================================ Developer ================================ -->
 <section id="tab-dev" class="tab" hidden>
   <div class="grid two">
@@ -305,6 +337,7 @@
 
 <div id="toast" class="toast" hidden></div>
 <script src="vendor/uPlot.iife.min.js"></script>
+<script src="history.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

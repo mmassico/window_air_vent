@@ -82,6 +82,7 @@ function showTab() {
   document.querySelectorAll('.tabs a').forEach((a) => a.classList.toggle('on', a.dataset.tab === t));
   if (t === 'dash') charts.forEach((c) => fitChart(c));
   if (t === 'settings') drawCurve();
+  if (t === 'history') showHistory();
 }
 window.addEventListener('hashchange', showTab);
 
@@ -446,13 +447,14 @@ function makeCharts() {
 // state reset. uPlot still thinks its font is set and draws the axis text in the browser's 10 px default, which is
 // tiny on a high-DPI screen. Rebuild the graphs when that happens.
 function checkCharts() {
-  if (charts.some((u) => !u.ctx.font.startsWith(u.axes[0].font[1] + 'px'))) rebuildCharts();
+  if (charts.concat(aCharts.map((c) => c.u)).some((u) => !u.ctx.font.startsWith(u.axes[0].font[1] + 'px'))) rebuildCharts();
 }
 
 function rebuildCharts() {
   charts.splice(0).forEach((u) => u.destroy());
   makeCharts();
   redrawCharts();
+  rebuildHistory();
 }
 
 function redrawCharts() {
@@ -962,6 +964,7 @@ function init() {
   };
   matchMedia('(prefers-color-scheme: light)').addEventListener('change', () => { if (theme === 'auto') rebuildCharts(); });
 
+  initHistory();
   makeCharts();
   let chartW = 0;                                     // refit on width changes only (a legend rewrapping changes the height)
   new ResizeObserver(() => {
