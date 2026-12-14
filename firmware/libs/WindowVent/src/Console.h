@@ -2,7 +2,7 @@
 #pragma once
 #include <Arduino.h>
 
-#define CON_LINE_MAX  64
+#define CON_LINE_MAX  128
 #define CON_ARGS_MAX  10
 #define CON_HIST_SIZE 8
 

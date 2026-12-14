@@ -28,6 +28,7 @@
 #include "Archive.h"
 #include "Net.h"
 #include "Web.h"
+#include "Remote.h"
 #include "Log.h"
 
 #define CONTROL_MS   1000
@@ -281,6 +282,13 @@ static void broadcast()
 
     SimToJson(doc["sim"].to<JsonObject>());
 
+    if (RemoteOn())                                     // without the log
+    {
+        String js;
+        serializeJson(doc, js);
+        RemoteState(js.c_str());
+    }
+
     // Log lines since the last broadcast (up to the ring's size).
     JsonArray lines = doc["log"].to<JsonArray>();
     doc["logEnd"] = LogCount();
@@ -327,6 +335,8 @@ static const char* HELP =
     "                            bias, clipping\n"
     "sound cal <dBA>             the sound is this level now (a sound level meter, A): sets micCal and saves\n"
     "wifi <ssid> <password>      join a network, name without spaces (serial only); wifi forget erases it\n"
+    "remote <url> <key>          send the state and the records to this web server, and take its commands (the\n"
+    "                            mode and the manual control only); remote off; remote alone: how it goes\n"
     "pass <password>             the password of the web console and firmware updates; pass - removes it\n"
     "cpu                         CPU per task and core since the last cpu command (the first: since boot)\n"
     "sockets                     the web server's connections: each one's type, client and age; counters\n"
@@ -719,6 +729,48 @@ static void shell(int argc, char* argv[], Print& out)
         }
     }
 
+    else if (!strcmp(c, "remote"))
+    {
+        RemoteInfo r;
+        if (argc == 2 && !strcmp(argv[1], "off"))
+        {
+            RemoteSet(nullptr, nullptr);
+            Log("Remote page: off");
+        }
+        else if (argc == 3)
+        {
+            size_t n = strlen(argv[1]);
+            if (n && argv[1][n - 1] == '/')
+                argv[1][n - 1] = 0;
+            if (strncmp(argv[1], "https://", 8) || n >= sizeof(r.url) || strlen(argv[2]) < 32)
+            {
+                out.print("remote: an https:// address (95 characters at most), then its key (32 at least)\n");
+                return;
+            }
+            bool saved = RemoteSet(argv[1], argv[2]);
+            Log("Remote page: %s%s", argv[1], saved ? "" : " (NOT saved)");
+        }
+        else if (argc != 1)
+        {
+            out.print("remote <url> <key>, remote off, or remote\n");
+            return;
+        }
+        RemoteGet(&r);
+        if (!r.on)
+            out.print("Remote page: off\n");
+        else
+        {
+            out.printf("Remote page: %s, %s; %lu calls since then, %lu failed", r.url,
+                       r.agoS == UINT32_MAX ? "no answer yet" : r.ok ? "connected" : "NOT connected",
+                       (unsigned long)r.calls, (unsigned long)r.errors);
+            if (r.agoS != UINT32_MAX)
+                out.printf("; last answer %lu s ago", (unsigned long)r.agoS);
+            out.printf("; the last call took %lu ms\n", (unsigned long)r.lastMs);
+            if (r.errors)
+                out.printf("  last failure: %s\n", r.error);
+        }
+    }
+
     else if (!strcmp(c, "cpu"))
     {
         // FreeRTOS's run-time counters (time in interrupts counts for the task they interrupted). Per task: its share
@@ -882,6 +934,7 @@ void setup()
     ArchiveBegin();
     NetBegin();                     // first: it starts the network stack the server's socket needs
     WebBegin(command, webShell);
+    RemoteBegin(command);
     Log("Started %s (last reset: %s)%s; simulation on until the SCD40 answers", FW_VERSION,
         resetText(esp_reset_reason()), s_otaPending ? ", new firmware, not confirmed yet" : "");
     ConBegin(console, "Ready ('help' lists the commands).");
